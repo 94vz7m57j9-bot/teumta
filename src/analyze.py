@@ -47,6 +47,99 @@ def _mode_gap(pos, lo):
     return sum(near) / len(near)
 
 
+def _detect_header_grid(arr):
+    """어두운 요일 머리줄과 왼쪽 시간 칸의 가로선으로 격자를 찾는다 (포털식 시간표)."""
+    h, w, _ = arr.shape
+    g = arr.mean(axis=2)
+    dark = (g < 100) & ((arr.max(axis=2) - arr.min(axis=2)) < 40)
+    rowfrac = dark.mean(axis=1)
+    hy = [y for y in range(min(h, 400)) if rowfrac[y] > 0.5]
+    if not hy or hy[0] > 30:
+        return None
+    hend = hy[-1]
+    mid = dark[hy[0] + 2]
+    xs, i = [], 0
+    while i < w:
+        if mid[i]:
+            j = i
+            while j < w and mid[j]:
+                j += 1
+            if j - i > w * 0.03:
+                xs.append((i, j))
+            i = j
+        else:
+            i += 1
+    if len(xs) < 2:
+        return None
+    W = float(min(b - a for a, b in xs[1:]))
+    R = xs[-1][1]
+    cols = int(round((R - xs[0][1] + W) / W)) if xs[0][1] - xs[0][0] > W * 1.3 else len(xs)
+    cols = int(round((R - (xs[0][1] - W)) / W)) if xs[0][1] - xs[0][0] > W * 1.3 else cols
+    if not 3 <= cols <= 7:
+        return None
+    x0 = int(round(R - cols * W))
+    left = g[hend + 3 :, 2 : max(3, x0 - 4)]
+    ln = (left > 150) & (left < 238)
+    ly = _runs(ln.mean(axis=1) > 0.6)
+    ly = [y + hend + 3 for y in ly]
+    H = _mode_gap(ly, h * 0.04)
+    if not H or not ly:
+        return None
+    y0 = ly[0]
+    for a, b in zip(ly, ly[1:]):
+        if abs((b - a) - H) <= H * 0.08:
+            y0 = a
+            break
+    return float(x0), float(W), cols, float(y0), float(H)
+
+
+def _detect_period_grid(arr):
+    """연한 회색 가로선으로 교시 줄을, 세로선으로 요일 열을 찾는다 (교시 번호표). 한 줄은 한 시간."""
+    h, w, _ = arr.shape
+    g = arr.mean(axis=2)
+    sat = arr.max(axis=2) - arr.min(axis=2)
+    gray = (sat < 25) & (g > 150) & (g < 250)
+    rf = gray.mean(axis=1)
+    cf = gray.mean(axis=0)
+    ly = [y for y in range(h) if rf[y] > 0.5]
+    ly = [round(sum(r) / len(r)) for r in _groups(ly)]
+    lx = [x for x in range(w) if cf[x] > 0.25]
+    lx = [round(sum(r) / len(r)) for r in _groups(lx)]
+    if len(ly) < 4 or len(lx) < 3:
+        return None
+    H = _mode_gap([float(y) for y in ly], h * 0.04)
+    if not H:
+        return None
+    y0 = ly[0]
+    for a, b in zip(ly, ly[1:]):
+        if abs((b - a) - H) <= H * 0.08:
+            y0 = a
+            break
+    W = _mode_gap([float(x) for x in lx], w * 0.05)
+    if not W:
+        return None
+    lx = [x for x in lx if x > w * 0.02]
+    x0 = next((a for a, b in zip(lx, lx[1:]) if abs((b - a) - W) <= W * 0.08), None)
+    if x0 is None:
+        return None
+    cols = min(7, int(round((lx[-1] - x0) / W)))
+    if cols < 3:
+        return None
+    return float(x0), float(W), cols, float(y0), float(H)
+
+
+def _groups(idx):
+    out, cur = [], []
+    for v in idx:
+        if cur and v - cur[-1] > 2:
+            out.append(cur)
+            cur = []
+        cur.append(v)
+    if cur:
+        out.append(cur)
+    return out
+
+
 def _detect_grid(arr):
     """시간표 격자선(옅은 회색)을 찾아 (x0, 칸너비, 요일수, y0, 한 시간 높이)를 돌려준다."""
     h, w, _ = arr.shape
@@ -96,11 +189,18 @@ def _detect_grid(arr):
 
 
 def analyze_image(data, days=5, start_h=9, end_h=18, left=9.0, top=7.0, start_min=None, row_min=60):
+    auto_start = start_min is None
     if start_min is None:
         start_min = start_h * 60
     from PIL import Image
 
     img = Image.open(io.BytesIO(data))
+    try:
+        from PIL import ImageOps
+
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
     img.draft("RGB", (1300, 1300))
     img = img.convert("RGB")
     img.thumbnail((1200, 1600))
@@ -118,10 +218,12 @@ def analyze_image(data, days=5, start_h=9, end_h=18, left=9.0, top=7.0, start_mi
         bg = np.array([(bgk // 256) * 16 + 8, ((bgk // 16) % 16) * 16 + 8, (bgk % 16) * 16 + 8])
         mask = (np.abs(arr - bg).max(axis=2) > 30).astype(np.float32)
 
-    geo = _detect_grid(arr)
+    geo = _detect_period_grid(arr) or _detect_grid(arr) or _detect_header_grid(arr)
     out = empty_grid()
     if geo:
         x0, W, cols, y0, H = geo
+        if auto_start and H / W > 0.9:
+            start_min = 8 * 60 + 10
         px_per_min = H / row_min
         t_end = START_H * 60 + SLOTS * 30
         for d in range(min(cols, DAYS)):
@@ -136,7 +238,7 @@ def analyze_image(data, days=5, start_h=9, end_h=18, left=9.0, top=7.0, start_mi
                 if yb - ya < 15 * px_per_min * 0.9:
                     continue
                 cell = mask[ya:yb, xa:xb]
-                if cell.size and cell.mean() > 0.4:
+                if cell.size and cell.mean() > 0.15:
                     out[d, slot] = 1
         return out
 

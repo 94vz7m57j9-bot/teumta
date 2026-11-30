@@ -28,10 +28,10 @@ function home(){
   app.innerHTML=`<div class="wrap">
   <header class="top"><button class="logo" data-go="/"><i></i>틈타</button></header>
   <div class="hero-demo" aria-hidden="true">${[...'--g--|-g--g|--g-g|g-g--|-g-g-'].filter(c=>c!='|').map(c=>c=='g'?'<span class="g">.</span>':'<span>-</span>').join('')}</div>
-  <h1>사생활은 가리고,<br>약속은 1초 만에.</h1>
-  <p class="lead">시간표 사진이나 캘린더 파일만 올리면, 모두 가능한 시간 TOP 3를 찾아 드려요. 수업·근무·병원 일정은 상대에게 전부 '-'로만 보여요.</p>
+  <h1>틈타</h1>
+  <p class="lead">시간표를 올리면 모두 가능한 시간을 찾아 드려요. 일정은 서로 '-'로만 보여요.</p>
   <div class="two">
-    <form class="card stack" id="f-new"><div><h2>새 모임 만들기</h2><span class="muted">대학생, 직장인, 교대근무자 누구나 쓸 수 있어요.</span></div>
+    <form class="card stack" id="f-new"><div><h2>새 모임 만들기</h2></div>
       <div><label for="t">모임 이름</label><input type="text" id="t" maxlength="40" placeholder="예: 스터디 회식" required></div>
       <div><label for="n">내 이름</label><input type="text" id="n" maxlength="12" placeholder="예: 민지" required></div>
       <button class="btn">모임 만들기</button><p class="err" id="e1"></p></form>
@@ -68,11 +68,13 @@ function render(){
   const d=state.data,tabs=[['mine','내 일정'],['group','모두의 틈'],['rec','약속 추천']];
   app.innerHTML=`<div class="wrap"><header class="top"><button class="logo" onclick="location.hash='#/'"><i></i>틈타</button><span class="muted">${d.members.length}명 참여 중</span></header>
   <div class="row" style="justify-content:space-between"><div><h2 style="font-size:26px">${esc(d.room.title)}</h2><span class="muted">코드 ${state.code} · ${esc(d.me.name)} 님으로 참여 중</span></div>
-  <div class="row"><button class="btn ghost" id="share">초대하기</button></div></div>
+  <div class="row"><button class="btn ghost" id="share">카카오톡 초대</button><button class="btn ghost" id="copy">링크 복사</button><button class="btn ghost" id="leave">나가기</button></div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${state.tab==k}" data-t="${k}">${l}</button>`).join('')}</div>
   <div id="pane"></div></div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{if(state.dirty&&state.tab=='mine')await save(true);state.tab=b.dataset.t;if(state.tab!='mine')state.data=await api('/rooms/'+state.code);render()});
   $('#share').onclick=share;
+  $('#copy').onclick=()=>copyText(link());
+  $('#leave').onclick=async()=>{if(!confirm('이 모임에서 나갈까요? 내가 올린 일정은 지워져요.'))return;try{await api('/rooms/'+state.code+'/me',{method:'DELETE'});localStorage.removeItem('tt_'+state.code);toast('모임에서 나왔어요');location.hash='#/'}catch(x){toast(x.message)}};
   ({mine:paneMine,group:paneGroup,rec:paneRec})[state.tab]();
 }
 
@@ -87,15 +89,15 @@ const idx=(d,s)=>d*S+s;
 function paneMine(){
   const raw=state.view=='raw';
   $('#pane').innerHTML=`<div class="stack">
-  <div class="card stack"><div><h2>일정 불러오기</h2><span class="muted">사진은 파이썬이 시간 블록만 읽고, 과목명·제목·장소는 저장하지 않아요.</span></div>
+  <div class="card stack"><div><h2>일정 불러오기</h2></div>
    <div class="two">
     <div class="drop"><b>시간표·근무표 사진</b><div class="muted">png, jpg 캡처</div>
       <div class="row" style="justify-content:center;margin-top:8px"><input type="file" id="img" accept="image/*" aria-label="시간표 사진 선택"></div></div>
-    <div class="drop"><b>폰 캘린더 파일</b><div class="muted">.ics 내보내기 (제목·장소는 읽지 않아요)</div>
+    <div class="drop"><b>폰 캘린더 파일</b><div class="muted">.ics 파일</div>
       <div class="row" style="justify-content:center;margin-top:8px"><input type="file" id="ics" accept=".ics,text/calendar" aria-label="캘린더 파일 선택"></div></div>
    </div>
    <details><summary>분석 설정</summary><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-     <div><label for="o-ty">시간표 유형</label><select id="o-ty"><option value="09:00">에브리타임식 (첫 줄 9시)</option><option value="08:10">학교 교시표 (0교시 08:00, 1교시 09:10…)</option><option value="">직접 입력</option></select></div>
+     <div><label for="o-ty">시간표 유형</label><select id="o-ty"><option value="auto">자동 (추천)</option><option value="09:00">에브리타임식 (첫 줄 9시)</option><option value="08:10">학교 교시표 (0교시 08:00, 1교시 09:10…)</option><option value="">직접 입력</option></select></div>
      <div><label for="o-st">첫 줄 시작 시각</label><input type="time" id="o-st" value="09:00"></div>
      <div><label for="o-tmp">사진 종류</label><select id="o-tmp"><option value="0">매주 반복(수업 시간표)</option><option value="1">이번 주만(근무표·변동)</option></select></div>
      <div><label for="o-w">캘린더 기준 주</label><input type="date" id="o-w" value="${new Date(Date.now()+324e5).toISOString().slice(0,10)}"></div></div>
@@ -110,11 +112,11 @@ function paneMine(){
   drawGrid();
   $('#pane').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{state.view=b.dataset.v;paneMine()});
   $('#pane').querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{state.tool=+b.dataset.tool;paneMine()});
-  $('#o-ty').onchange=e=>{if(e.target.value)$('#o-st').value=e.target.value};
+  $('#o-ty').onchange=e=>{const v=e.target.value;if(v&&v!='auto')$('#o-st').value=v;$('#o-st').disabled=v=='auto'};$('#o-st').disabled=true;
   $('#save').onclick=()=>save();
   $('#clear').onclick=()=>{state.grid=state.grid.map(()=>0);state.dirty=true;drawGrid()};
   $('#img').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ae').textContent='';
-    const [hh,mm]=($('#o-st').value||'09:00').split(':').map(Number);const q=`start_min=${hh*60+mm}&temp=${$('#o-tmp').value}`;
+    const auto=$('#o-ty').value=='auto';const [hh,mm]=($('#o-st').value||'09:00').split(':').map(Number);const q=`${auto?'':'start_min='+(hh*60+mm)+'&'}temp=${$('#o-tmp').value}`;
     try{const r=await api('/analyze/image?'+q,{method:'POST',body:f});merge(r.grid);toast('사진에서 바쁜 시간을 찾았어요. 맞는지 확인해 보세요.')}catch(x){$('#ae').textContent=x.message}e.target.value=''};
   $('#ics').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ae').textContent='';
     try{const r=await api('/analyze/ics?week='+$('#o-w').value,{method:'POST',body:await f.text()});merge(r.grid);toast(r.week_start+' 주 일정을 반영했어요.')}catch(x){$('#ae').textContent=x.message}e.target.value=''};
@@ -168,11 +170,12 @@ async function kakao(){
   return kakaoInit=false;
 }
 async function sendText(title,desc,url,btn){
-  if(await kakao()){Kakao.Share.sendDefault({objectType:'feed',content:{title,description:desc,link:{mobileWebUrl:url,webUrl:url}},buttons:[{title:btn,link:{mobileWebUrl:url,webUrl:url}}]});return}
+  if(await kakao()){try{Kakao.Share.sendDefault({objectType:'feed',content:{title,description:desc,link:{mobileWebUrl:url,webUrl:url}},buttons:[{title:btn,link:{mobileWebUrl:url,webUrl:url}}]});toast('카카오톡 창이 안 열리면 "링크 복사"를 써 주세요.');return}catch(e){}}
   const text=`${title}\n${desc}\n${url}`;
   if(navigator.share){try{await navigator.share({title,text,url});return}catch(e){if(e.name=='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('복사했어요. 카카오톡에 붙여넣어 보내 주세요.')}catch(e){prompt('복사해서 보내 주세요',text)}
 }
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('링크를 복사했어요. 카카오톡에 붙여넣어 보내 주세요.')}catch(e){prompt('복사해서 보내 주세요',t)}}
 const link=()=>location.origin+'/#/r/'+state.code;
 function share(){sendText(`[틈타] ${state.data.room.title}`,'일정은 가려지고, 모두 가능한 시간만 찾아 드려요. 시간표를 올려 주세요!',link(),'참여하기')}
 function shareTime(it){sendText(`[틈타] ${state.data.room.title} 약속 시간`,`${it.day_name}요일 ${it.start} ~ ${it.end} 어때요?`,link(),'확인하기')}
