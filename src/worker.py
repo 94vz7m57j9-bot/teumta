@@ -243,6 +243,24 @@ async def config(req: Request):
     return {"kakao_js_key": str(key) if key else ""}
 
 
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+
+
+@app.get("/{path:path}", include_in_schema=False)
+async def static_file(path: str):
+    from fastapi.responses import Response
+    import webfiles
+
+    key = "/" + path
+    if key == "/":
+        key = "/index.html"
+    body = webfiles.FILES.get(key)
+    if body is None:
+        raise HTTPException(404, "페이지를 찾을 수 없어요.")
+    ext = key[key.rfind("."):]
+    return Response(body, media_type=TYPES.get(ext, "text/plain"))
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
         import asgi

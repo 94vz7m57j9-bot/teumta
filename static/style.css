@@ -1,4 +1,4 @@
-:root{--ink:#1d2547;--ink2:#4a5275;--line:#dfe3ee;--bg:#f2f4f9;--card:#fff;--gap:#35d9ae;--gapbg:#d9f8ee;--busy:#e6e9f2;--rest:#d9d4f5;--warn:#c2410c}
+:root{--ink:#17344f;--ink2:#2a4a68;--line:#cfe2f1;--bg:#9DC9EA;--card:#fff;--gap:#F9F9C0;--gapbg:#fff;--busy:#cfe3f3;--rest:#F9F9C0;--warn:#a1360b}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.7;word-break:keep-all}
@@ -62,3 +62,30 @@ pre{background:#14183a;color:#dfe5ff;padding:14px;border-radius:10px;overflow-x:
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 .tt td.c.tmp{background:repeating-linear-gradient(135deg,#dfe3f0 0 5px,#eceff7 5px 10px)}
 .legend i.tmp{background:repeating-linear-gradient(135deg,#dfe3f0 0 4px,#eceff7 4px 8px)}
+
+:focus-visible{outline-color:var(--ink)}
+.btn{background:var(--gap);color:var(--ink);border-color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--ink)}
+.btn.gap{background:var(--gap);border-color:var(--ink);color:var(--ink)}
+.logo i{border:1.5px solid var(--ink)}
+.hero-demo span.g{background:var(--gap);border:1.5px solid var(--ink)}
+.hero-demo span{background:#fff;color:#4d6f8c}
+.seg{border-color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--gap);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tabs button[aria-selected=true]{border-color:var(--ink);color:var(--ink)}
+.tabs{border-bottom-color:var(--ink)}
+.tt th.wk{color:#1f5f93}
+.tt td.c{box-shadow:inset 0 0 0 1px #d6e6f3}
+.tt td.c.b{background:var(--busy);box-shadow:none;color:#3f6483}
+.tt td.c.r{background:#ecec9c;color:var(--ink);box-shadow:none}
+.tt td.c.all{background:var(--gap);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tt td.c.tmp{background:repeating-linear-gradient(135deg,#bcd8ee 0 5px,#d9eaf6 5px 10px)}
+.legend i{border:1px solid #9bbbd4}
+.legend i.tmp{background:repeating-linear-gradient(135deg,#bcd8ee 0 4px,#d9eaf6 4px 8px)}
+.rec .rank{color:var(--ink)}
+.rec .item.first{background:var(--gap);border-color:var(--ink);box-shadow:none}
+.note{background:var(--gap);color:var(--ink)}
+.drop{border-color:var(--ink2);background:#f6fbff}
+input[type=text],input[type=number],input[type=date],input[type=time],select{border-color:#7fa9c8}
+input[type=time]{width:100%;padding:11px 12px;border:1px solid #7fa9c8;border-radius:10px;min-height:44px}
+.chip{background:#f1f7fc}
